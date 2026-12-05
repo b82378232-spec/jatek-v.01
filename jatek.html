@@ -1,0 +1,821 @@
+<!DOCTYPE html>
+<html lang="hu">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Traffic Rush 3D - E60 Edition</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+        body {
+            overflow: hidden;
+            background-color: #7dd3fc;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            touch-action: none;
+        }
+        #game-container {
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+        }
+        #hud {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            right: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            color: white;
+            font-size: 20px;
+            font-weight: bold;
+            text-shadow: 1px 1px 4px rgba(0,0,0,0.8);
+            pointer-events: none;
+            z-index: 10;
+        }
+        .hud-left {
+            display: flex;
+            flex-direction: column;
+            gap: 6px;
+        }
+        .hud-right {
+            display: flex;
+            gap: 10px;
+            align-items: center;
+            pointer-events: auto;
+        }
+        .hud-box {
+            background: rgba(15, 23, 42, 0.75);
+            padding: 10px 18px;
+            border-radius: 12px;
+            border: 1px solid rgba(255, 255, 255, 0.25);
+            backdrop-filter: blur(8px);
+        }
+        #nitro-bar-container {
+            width: 130px;
+            height: 10px;
+            background: rgba(255, 255, 255, 0.2);
+            border-radius: 5px;
+            overflow: hidden;
+            margin-top: 4px;
+            border: 1px solid rgba(255, 255, 255, 0.4);
+        }
+        #nitro-bar {
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, #38bdf8, #f43f5e);
+            transition: width 0.1s linear;
+        }
+        .hud-btn {
+            background: rgba(15, 23, 42, 0.8);
+            color: white;
+            border: 1px solid rgba(255, 255, 255, 0.35);
+            border-radius: 12px;
+            width: 46px;
+            height: 46px;
+            font-size: 18px;
+            font-weight: bold;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            backdrop-filter: blur(8px);
+            transition: transform 0.1s, background 0.15s;
+        }
+        .hud-btn:hover { background: rgba(30, 41, 59, 0.9); }
+        .hud-btn:active { transform: scale(0.92); }
+        #biome-badge {
+            font-size: 13px;
+            color: #6ee7b7;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+        .overlay-screen {
+            position: absolute;
+            inset: 0;
+            background: rgba(15, 23, 42, 0.84);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            color: white;
+            z-index: 20;
+            text-align: center;
+            padding: 20px;
+            backdrop-filter: blur(8px);
+        }
+        #pause-overlay { display: none; z-index: 18; }
+        h1 {
+            font-size: 46px;
+            margin-bottom: 12px;
+            background: linear-gradient(45deg, #38bdf8, #f43f5e);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            text-transform: uppercase;
+            letter-spacing: 2px;
+        }
+        p {
+            font-size: 17px;
+            margin-bottom: 28px;
+            color: #e2e8f0;
+            max-width: 460px;
+            line-height: 1.5;
+        }
+        .action-btn {
+            padding: 15px 44px;
+            font-size: 20px;
+            font-weight: bold;
+            color: white;
+            background: linear-gradient(45deg, #f43f5e, #e11d48);
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0 10px 25px rgba(244, 63, 94, 0.4);
+            transition: transform 0.15s, box-shadow 0.15s;
+            margin: 6px;
+        }
+        .action-btn:hover { transform: scale(1.05); box-shadow: 0 15px 30px rgba(244, 63, 94, 0.6); }
+        .action-btn:active { transform: scale(0.95); }
+        .secondary-btn { background: linear-gradient(45deg, #475569, #334155); }
+
+        #mobile-controls {
+            display: none;
+            position: absolute;
+            bottom: 24px;
+            left: 20px;
+            right: 20px;
+            justify-content: space-between;
+            align-items: flex-end;
+            z-index: 15;
+            pointer-events: none;
+        }
+        .ctrl-group { display: flex; gap: 12px; pointer-events: auto; }
+        .ctrl-btn {
+            width: 68px;
+            height: 68px;
+            background: rgba(15, 23, 42, 0.55);
+            border: 2px solid rgba(255, 255, 255, 0.5);
+            border-radius: 50%;
+            color: white;
+            font-size: 24px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            backdrop-filter: blur(4px);
+            touch-action: manipulation;
+        }
+        .ctrl-btn:active { background: rgba(255, 255, 255, 0.35); transform: scale(0.92); }
+        .action-ctrl-btn {
+            width: 78px;
+            height: 78px;
+            font-size: 14px;
+            font-weight: bold;
+            background: rgba(244, 63, 94, 0.5);
+            border-color: #f43f5e;
+        }
+        @media (pointer: coarse) { #mobile-controls { display: flex; } }
+    </style>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+</head>
+<body>
+    <div id="game-container">
+        <div id="hud">
+            <div class="hud-left">
+                <div class="hud-box">
+                    <div>Pont: <span id="score">0</span></div>
+                    <div id="biome-badge">Zöld vidék</div>
+                </div>
+                <div class="hud-box" style="padding: 6px 12px;">
+                    <div style="font-size: 11px; color: #f43f5e; font-weight: bold;">NITRO (Shift)</div>
+                    <div id="nitro-bar-container"><div id="nitro-bar"></div></div>
+                </div>
+            </div>
+            <div class="hud-right">
+                <div class="hud-box"><span id="speed">0</span> km/h</div>
+                <button id="horn-btn" class="hud-btn" title="Duda (Szóköz)">📢</button>
+                <button id="pause-btn" class="hud-btn" title="Szünet (P / Esc)">❚❚</button>
+            </div>
+        </div>
+
+        <div id="overlay" class="overlay-screen">
+            <h1>Traffic Rush 3D</h1>
+            <p>Irányítás: <strong>A/D</strong> vagy <strong>Nyilak</strong>. <strong>Shift</strong> = Nitro, <strong>Szóköz</strong> = Duda (reakcióidővel kitérnek az NPC-k), <strong>P</strong> = Szünet.</p>
+            <button id="start-btn" class="action-btn">INDÍTÁS</button>
+        </div>
+
+        <div id="pause-overlay" class="overlay-screen">
+            <h1>SZÜNET</h1>
+            <p>A játék megállítva.</p>
+            <button id="resume-btn" class="action-btn">FOLYTATÁS</button>
+            <button id="restart-pause-btn" class="action-btn secondary-btn">ÚJRAKEZDÉS</button>
+        </div>
+
+        <div id="mobile-controls">
+            <div class="ctrl-group">
+                <div class="ctrl-btn" id="btn-left">◀</div>
+                <div class="ctrl-btn" id="btn-right">▶</div>
+            </div>
+            <div class="ctrl-group">
+                <div class="ctrl-btn action-ctrl-btn" id="btn-horn">DUDA</div>
+                <div class="ctrl-btn action-ctrl-btn" id="btn-nitro">NITRO</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let scene, camera, renderer, dirLight, hemiLight;
+        let playerCar, roadLines = [], enemies = [], props = [], mountains = [];
+        let groundMesh, roadMesh;
+        
+        let isGameRunning = false;
+        let isPaused = false;
+        let score = 0;
+        let baseSpeed = 0.85;
+        let currentSpeed = 0.85;
+        const maxNormalSpeed = 2.2;
+        const nitroSpeed = 4.2;
+        
+        let nitroAmount = 100;
+        let isNitroActive = false;
+
+        const lanes = [-3.6, 0, 3.6];
+        let currentLane = 1;
+        let targetX = lanes[currentLane];
+        const keys = { left: false, right: false, up: false, down: false, nitro: false };
+
+        const biomes = [
+            { name: 'Zöld vidék', sky: new THREE.Color(0x7dd3fc), fog: new THREE.Color(0xbae6fd), ground: new THREE.Color(0x2e8b57), mountain: new THREE.Color(0x475569), propType: 'tree' },
+            { name: 'Sivatagi sztráda', sky: new THREE.Color(0xfde68a), fog: new THREE.Color(0xfef3c7), ground: new THREE.Color(0xd97706), mountain: new THREE.Color(0xb45309), propType: 'cactus' },
+            { name: 'Havas hegyvidék', sky: new THREE.Color(0xcbd5e1), fog: new THREE.Color(0xe2e8f0), ground: new THREE.Color(0xf1f5f9), mountain: new THREE.Color(0x94a3b8), propType: 'pine' },
+            { name: 'Naplemente völgy', sky: new THREE.Color(0xfb7185), fog: new THREE.Color(0xfda4af), ground: new THREE.Color(0x3f6212), mountain: new THREE.Color(0x4c1d95), propType: 'rock' }
+        ];
+
+        let currentBiomeIndex = 0;
+        let nextBiomeScore = 400;
+
+        const scoreEl = document.getElementById('score');
+        const speedEl = document.getElementById('speed');
+        const biomeBadge = document.getElementById('biome-badge');
+        const nitroBar = document.getElementById('nitro-bar');
+        const overlay = document.getElementById('overlay');
+        const pauseOverlay = document.getElementById('pause-overlay');
+        const startBtn = document.getElementById('start-btn');
+        const pauseBtn = document.getElementById('pause-btn');
+        const hornBtn = document.getElementById('horn-btn');
+        const resumeBtn = document.getElementById('resume-btn');
+        const restartPauseBtn = document.getElementById('restart-pause-btn');
+
+        function init() {
+            scene = new THREE.Scene();
+            scene.background = biomes[0].sky.clone();
+            scene.fog = new THREE.FogExp2(biomes[0].fog.getHex(), 0.0095);
+
+            camera = new THREE.PerspectiveCamera(58, window.innerWidth / window.innerHeight, 0.1, 260);
+            camera.position.set(0, 6.0, 11.0);
+            camera.lookAt(0, 1.2, -14);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            document.getElementById('game-container').appendChild(renderer.domElement);
+
+            hemiLight = new THREE.HemisphereLight(0xffffff, 0x2e8b57, 0.75);
+            scene.add(hemiLight);
+
+            dirLight = new THREE.DirectionalLight(0xfffbeb, 1.2);
+            dirLight.position.set(24, 42, 20);
+            dirLight.castShadow = true;
+            scene.add(dirLight);
+
+            createEnvironment();
+            createCloudsAndMountains();
+            playerCar = createDetailedCar(0x1e293b, true); // Sötétmetál játékos autó
+            scene.add(playerCar);
+
+            setupControls();
+            window.addEventListener('resize', onWindowResize);
+            animate(performance.now());
+        }
+
+        function createEnvironment() {
+            const roadGeo = new THREE.PlaneGeometry(12.4, 340);
+            const roadMat = new THREE.MeshStandardMaterial({ color: 0x26292e, roughness: 0.85 });
+            roadMesh = new THREE.Mesh(roadGeo, roadMat);
+            roadMesh.rotation.x = -Math.PI / 2; roadMesh.position.z = -120; roadMesh.receiveShadow = true;
+            scene.add(roadMesh);
+
+            // Útszéli záróvonalak
+            const edgeGeo = new THREE.PlaneGeometry(0.22, 340);
+            const edgeMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.6 });
+            const edgeL = new THREE.Mesh(edgeGeo, edgeMat); edgeL.rotation.x = -Math.PI / 2; edgeL.position.set(-5.8, 0.015, -120); scene.add(edgeL);
+            const edgeR = new THREE.Mesh(edgeGeo, edgeMat); edgeR.rotation.x = -Math.PI / 2; edgeR.position.set(5.8, 0.015, -120); scene.add(edgeR);
+
+            const groundGeo = new THREE.PlaneGeometry(420, 420);
+            const groundMat = new THREE.MeshStandardMaterial({ color: biomes[0].ground.clone(), roughness: 0.95 });
+            groundMesh = new THREE.Mesh(groundGeo, groundMat);
+            groundMesh.rotation.x = -Math.PI / 2; groundMesh.position.set(0, -0.04, -120); groundMesh.receiveShadow = true;
+            scene.add(groundMesh);
+
+            const lineGeo = new THREE.PlaneGeometry(0.18, 3.2);
+            const lineMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.6 });
+            for (let z = 12; z > -240; z -= 8.5) {
+                const l1 = new THREE.Mesh(lineGeo, lineMat); l1.rotation.x = -Math.PI / 2; l1.position.set(-1.8, 0.015, z); scene.add(l1); roadLines.push(l1);
+                const l2 = new THREE.Mesh(lineGeo, lineMat); l2.rotation.x = -Math.PI / 2; l2.position.set(1.8, 0.015, z); scene.add(l2); roadLines.push(l2);
+            }
+
+            for (let z = 5; z > -230; z -= 12) {
+                spawnPropAt(z, -1); spawnPropAt(z - 5, 1);
+            }
+        }
+
+        function createCloudsAndMountains() {
+            const mtnMat = new THREE.MeshStandardMaterial({ color: biomes[0].mountain.clone(), roughness: 0.95 });
+            for (let i = -8; i <= 8; i++) {
+                if (Math.abs(i) < 1) continue;
+                const height = 22 + Math.random() * 28;
+                const mtn = new THREE.Mesh(new THREE.ConeGeometry(18 + Math.random() * 14, height, 6), mtnMat);
+                mtn.position.set(i * 22 + (Math.random() * 8 - 4), height / 2 - 2, -215 - Math.random() * 20);
+                scene.add(mtn); mountains.push(mtn);
+            }
+        }
+
+        function createBiomeProp(type) {
+            const group = new THREE.Group();
+            if (type === 'tree') {
+                const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.44, 2.4, 8), new THREE.MeshStandardMaterial({ color: 0x5c4033 }));
+                trunk.position.y = 1.2; trunk.castShadow = true; group.add(trunk);
+                const foliage = new THREE.Mesh(new THREE.DodecahedronGeometry(1.75, 1), new THREE.MeshStandardMaterial({ color: 0x16a34a }));
+                foliage.position.y = 3.1; foliage.castShadow = true; group.add(foliage);
+            } else if (type === 'pine') {
+                const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.36, 1.9, 8), new THREE.MeshStandardMaterial({ color: 0x4a3525 }));
+                trunk.position.y = 0.95; trunk.castShadow = true; group.add(trunk);
+                const pine = new THREE.Mesh(new THREE.ConeGeometry(1.65, 3.5, 8), new THREE.MeshStandardMaterial({ color: 0x14532d }));
+                pine.position.y = 2.8; pine.castShadow = true; group.add(pine);
+            } else if (type === 'cactus') {
+                const cactus = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.38, 3.4, 10), new THREE.MeshStandardMaterial({ color: 0x15803d }));
+                cactus.position.y = 1.7; cactus.castShadow = true; group.add(cactus);
+            } else {
+                const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(1.7, 0), new THREE.MeshStandardMaterial({ color: 0x78716c }));
+                rock.position.y = 1.0; rock.castShadow = true; group.add(rock);
+            }
+            return group;
+        }
+
+        function spawnPropAt(zPos, side) {
+            const prop = createBiomeProp(biomes[currentBiomeIndex].propType);
+            prop.position.set(side * (11 + Math.random() * 14), 0, zPos);
+            scene.add(prop); props.push(prop);
+        }
+
+        // E60-as stílusú sportos szedán (logó és márkajelzés nélkül)
+        function createDetailedCar(colorHex, isPlayer = false) {
+            const car = new THREE.Group();
+
+            // Anyagok
+            const bodyMat = new THREE.MeshStandardMaterial({ color: colorHex, metalness: 0.78, roughness: 0.22 });
+            const trimMat = new THREE.MeshStandardMaterial({ color: 0x111827, metalness: 0.4, roughness: 0.6 }); // Shadowline fekete díszlécek
+            const glassMat = new THREE.MeshStandardMaterial({ color: 0x090e1a, metalness: 0.95, roughness: 0.08 });
+            const chromeMat = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, metalness: 0.95, roughness: 0.15 });
+
+            // 1. Alsó karosszéria test (nyújtott, széles kiállás)
+            const lowerBody = new THREE.Mesh(new THREE.BoxGeometry(1.94, 0.46, 4.45), bodyMat);
+            lowerBody.position.set(0, 0.48, 0);
+            lowerBody.castShadow = true;
+            lowerBody.receiveShadow = true;
+            car.add(lowerBody);
+
+            // Sportos első és hátsó lökhárító kötények + oldalküszöbök
+            const frontBumper = new THREE.Mesh(new THREE.BoxGeometry(1.96, 0.34, 0.38), bodyMat);
+            frontBumper.position.set(0, 0.40, -2.18);
+            frontBumper.rotation.x = 0.08;
+            car.add(frontBumper);
+
+            const frontIntake = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.16, 0.06), trimMat);
+            frontIntake.position.set(0, 0.32, -2.36);
+            car.add(frontIntake);
+
+            const rearBumper = new THREE.Mesh(new THREE.BoxGeometry(1.96, 0.36, 0.35), bodyMat);
+            rearBumper.position.set(0, 0.41, 2.18);
+            car.add(rearBumper);
+
+            const diffuser = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.14, 0.06), trimMat);
+            diffuser.position.set(0, 0.29, 2.35);
+            car.add(diffuser);
+
+            // 2. Motorháztető és csomagtérfedél (lépcsőshátú szedán vonalvezetés)
+            const hood = new THREE.Mesh(new THREE.BoxGeometry(1.86, 0.12, 1.38), bodyMat);
+            hood.position.set(0, 0.72, -1.52);
+            hood.rotation.x = 0.035;
+            hood.castShadow = true;
+            car.add(hood);
+
+            // V-alakú domborítás a motorháztetőn
+            const hoodBulge = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.04, 1.25), bodyMat);
+            hoodBulge.position.set(0, 0.78, -1.48);
+            hoodBulge.rotation.x = 0.035;
+            car.add(hoodBulge);
+
+            const trunk = new THREE.Mesh(new THREE.BoxGeometry(1.84, 0.14, 0.92), bodyMat);
+            trunk.position.set(0, 0.74, 1.78);
+            trunk.rotation.x = -0.02;
+            trunk.castShadow = true;
+            car.add(trunk);
+
+            // Diszkrét csomagtér-él spoiler
+            const lipSpoiler = new THREE.Mesh(new THREE.BoxGeometry(1.76, 0.045, 0.11), bodyMat);
+            lipSpoiler.position.set(0, 0.82, 2.22);
+            car.add(lipSpoiler);
+
+            // 3. Utastér (Greenhouse - döntött oszlopokkal és tetőívvel)
+            const cabinBase = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.46, 2.15), glassMat);
+            cabinBase.position.set(0, 0.96, 0.18);
+            cabinBase.castShadow = true;
+            car.add(cabinBase);
+
+            // Tetőlemez
+            const roof = new THREE.Mesh(new THREE.BoxGeometry(1.46, 0.07, 1.48), bodyMat);
+            roof.position.set(0, 1.20, 0.22);
+            roof.castShadow = true;
+            car.add(roof);
+
+            // Karosszéria színű A- és C-oszlopok (hogy ne egy fekete doboz legyen az ablak)
+            [-0.73, 0.73].forEach(xSide => {
+                const aPillar = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.54, 0.10), bodyMat);
+                aPillar.position.set(xSide, 0.96, -0.76);
+                aPillar.rotation.x = -0.46;
+                aPillar.rotation.z = xSide > 0 ? 0.12 : -0.12;
+                car.add(aPillar);
+
+                const cPillar = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.52, 0.24), bodyMat);
+                cPillar.position.set(xSide, 0.96, 1.14);
+                cPillar.rotation.x = 0.44;
+                cPillar.rotation.z = xSide > 0 ? 0.12 : -0.12;
+                car.add(cPillar);
+
+                // Shadowline ablakkeret díszléc alul
+                const beltTrim = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.035, 2.18), trimMat);
+                beltTrim.position.set(xSide + (xSide > 0 ? 0.06 : -0.06), 0.74, 0.18);
+                car.add(beltTrim);
+            });
+
+            // Jellegzetes cápaantenna a tető hátsó részén
+            const sharkFin = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.24, 4), bodyMat);
+            sharkFin.position.set(0, 1.27, 0.78);
+            sharkFin.rotation.x = -0.55;
+            car.add(sharkFin);
+
+            // 4. Visszapillantó tükrök
+            [-0.98, 0.98].forEach(xSide => {
+                const mirrorArm = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.04, 0.06), trimMat);
+                mirrorArm.position.set(xSide * 0.92, 0.77, -0.62);
+                car.add(mirrorArm);
+
+                const mirrorCap = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.11, 0.14), bodyMat);
+                mirrorCap.position.set(xSide * 1.03, 0.79, -0.60);
+                car.add(mirrorCap);
+            });
+
+            // 5. E60 stílusú orr-rész (Osztott hűtőrács + "Angyalszem" fényszórók, logó nélkül)
+            [-0.24, 0.24].forEach(xSide => {
+                // Hűtőrács keret (fényes fekete sportrács)
+                const kidneyFrame = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.22, 0.07), trimMat);
+                kidneyFrame.position.set(xSide, 0.56, -2.35);
+                kidneyFrame.rotation.y = xSide > 0 ? -0.08 : 0.08;
+                car.add(kidneyFrame);
+
+                // Függőleges lamellák a rácsban
+                for (let s = -0.12; s <= 0.12; s += 0.06) {
+                    const slat = new THREE.Mesh(new THREE.BoxGeometry(0.015, 0.18, 0.08), chromeMat);
+                    slat.position.set(xSide + s, 0.56, -2.355);
+                    car.add(slat);
+                }
+            });
+
+            // Elnyújtott, felhúzott szemöldökű E60 fényszórók + dupla Angel Eyes gyűrűk
+            const headlightHousingMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.8, roughness: 0.2 });
+            const angelEyeMat = new THREE.MeshBasicMaterial({ color: 0xe0f2fe }); // Hidegfehér/jeges LED gyűrű
+            const eyebrowMat = new THREE.MeshBasicMaterial({ color: 0xfdba74 }); // Jellegzetes borostyán szemöldökcsík
+
+            [-0.69, 0.69].forEach(xSide => {
+                // Fényszóró ház
+                const hlHousing = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.17, 0.16), headlightHousingMat);
+                hlHousing.position.set(xSide, 0.58, -2.28);
+                hlHousing.rotation.y = xSide > 0 ? -0.22 : 0.22;
+                hlHousing.rotation.z = xSide > 0 ? 0.08 : -0.08;
+                car.add(hlHousing);
+
+                // Felső szemöldök LED csík
+                const eyebrow = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.022, 0.04), eyebrowMat);
+                eyebrow.position.set(xSide, 0.65, -2.35);
+                eyebrow.rotation.y = xSide > 0 ? -0.22 : 0.22;
+                eyebrow.rotation.z = xSide > 0 ? 0.08 : -0.08;
+                car.add(eyebrow);
+
+                // Dupla világító gyűrű (Angel Eyes)
+                [-0.10, 0.10].forEach(offset => {
+                    const ring = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.012, 8, 20), angelEyeMat);
+                    ring.position.set(xSide + offset, 0.57, -2.36);
+                    ring.rotation.y = xSide > 0 ? -0.22 : 0.22;
+                    car.add(ring);
+                });
+            });
+
+            // 6. E60 stílusú hátsó lámpák (csíkozott LED fénycsíkok) + dupla kipufogó
+            const tailRedMat = new THREE.MeshBasicMaterial({ color: 0xef4444 });
+            const tailWhiteMat = new THREE.MeshBasicMaterial({ color: 0xf8fafc });
+
+            [-0.68, 0.68].forEach(xSide => {
+                const tailBase = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.20, 0.10), tailRedMat);
+                tailBase.position.set(xSide, 0.64, 2.24);
+                tailBase.rotation.y = xSide > 0 ? 0.16 : -0.16;
+                car.add(tailBase);
+
+                // Felső fehér/átlátszó tolató- és irányjelző csík
+                const tailClearStrip = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.055, 0.11), tailWhiteMat);
+                tailClearStrip.position.set(xSide, 0.69, 2.245);
+                tailClearStrip.rotation.y = xSide > 0 ? 0.16 : -0.16;
+                car.add(tailClearStrip);
+            });
+
+            // Dupla króm kipufogóvég bal hátul
+            [-0.56, -0.43].forEach(xPipe => {
+                const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.22, 12), chromeMat);
+                pipe.rotation.x = Math.PI / 2;
+                pipe.position.set(xPipe, 0.26, 2.34);
+                car.add(pipe);
+            });
+
+            // 7. Reális index lámpák (első és hátsó sárga irányjelzők a sarkokon)
+            const blinkerMat = new THREE.MeshBasicMaterial({ color: 0xffaa00 });
+            
+            const blinkerFL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.10, 0.08), blinkerMat);
+            blinkerFL.position.set(-0.88, 0.59, -2.26);
+            blinkerFL.name = 'blinkerFL'; blinkerFL.visible = false;
+
+            const blinkerFR = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.10, 0.08), blinkerMat);
+            blinkerFR.position.set(0.88, 0.59, -2.26);
+            blinkerFR.name = 'blinkerFR'; blinkerFR.visible = false;
+
+            const blinkerL = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.08, 0.12), blinkerMat);
+            blinkerL.position.set(-0.88, 0.68, 2.24);
+            blinkerL.name = 'blinkerL'; blinkerL.visible = false;
+            
+            const blinkerR = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.08, 0.12), blinkerMat);
+            blinkerR.position.set(0.88, 0.68, 2.24);
+            blinkerR.name = 'blinkerR'; blinkerR.visible = false;
+            
+            car.add(blinkerFL, blinkerFR, blinkerL, blinkerR);
+
+            // 8. Kerekek: gumiabroncs + alufelni + féktárcsa
+            const tireGeo = new THREE.CylinderGeometry(0.40, 0.40, 0.28, 20);
+            const tireMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.8 });
+            const rimGeo = new THREE.CylinderGeometry(0.27, 0.27, 0.29, 14);
+            const rimMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, metalness: 0.85, roughness: 0.2 });
+            const hubGeo = new THREE.CylinderGeometry(0.08, 0.08, 0.30, 10);
+
+            [[-0.95, 0.40, 1.42], [0.95, 0.40, 1.42], [-0.95, 0.40, -1.42], [0.95, 0.40, -1.42]].forEach(pos => {
+                const wheelGroup = new THREE.Group();
+                const tire = new THREE.Mesh(tireGeo, tireMat);
+                tire.rotation.z = Math.PI / 2;
+                tire.castShadow = true;
+                
+                const rim = new THREE.Mesh(rimGeo, rimMat);
+                rim.rotation.z = Math.PI / 2;
+
+                const hub = new THREE.Mesh(hubGeo, trimMat);
+                hub.rotation.z = Math.PI / 2;
+
+                wheelGroup.add(tire, rim, hub);
+                wheelGroup.position.set(...pos);
+                car.add(wheelGroup);
+            });
+
+            return car;
+        }
+
+        function spawnEnemy() {
+            // Valósághűbb autószínek (ezüst, fekete, sötétkék, fehér, grafit, bordó)
+            const colors = [0x94a3b8, 0x1e293b, 0x1d4ed8, 0xf8fafc, 0x475569, 0x7f1d1d, 0x0f766e];
+            const enemy = createDetailedCar(colors[Math.floor(Math.random() * colors.length)], false);
+            const lane = Math.floor(Math.random() * 3);
+            enemy.position.set(lanes[lane], 0, -195);
+            enemy.userData = { 
+                speed: 0.35 + Math.random() * 0.3, 
+                lane: lane, 
+                state: 'normal', // normal, waiting, changing
+                targetLaneX: lanes[lane],
+                timer: 0,
+                delay: 0
+            };
+            scene.add(enemy); enemies.push(enemy);
+        }
+
+        // DUDA (Kürt) logika: Egyedi reakcióidős késleltetéssel
+        function triggerHorn() {
+            if (!isGameRunning || isPaused) return;
+            enemies.forEach(enemy => {
+                const dz = playerCar.position.z - enemy.position.z;
+                if (enemy.userData.lane === currentLane && dz > 0 && dz < 35 && enemy.userData.state === 'normal') {
+                    enemy.userData.delay = 300 + Math.random() * 900;
+                    enemy.userData.timer = 0;
+                    enemy.userData.state = 'waiting';
+
+                    let availableLanes = [0, 1, 2].filter(l => l !== enemy.userData.lane);
+                    let newLane = availableLanes[Math.floor(Math.random() * availableLanes.length)];
+                    enemy.userData.nextLane = newLane;
+                    enemy.userData.targetLaneX = lanes[newLane];
+                }
+            });
+        }
+
+        function switchRandomBiome() {
+            currentBiomeIndex = (currentBiomeIndex + 1) % biomes.length;
+            biomeBadge.innerText = biomes[currentBiomeIndex].name;
+            scene.background.copy(biomes[currentBiomeIndex].sky);
+            scene.fog.color.copy(biomes[currentBiomeIndex].fog);
+            groundMesh.material.color.copy(biomes[currentBiomeIndex].ground);
+        }
+
+        function moveLeft() {
+            if (!isGameRunning || isPaused) return;
+            if (currentLane > 0) { currentLane--; targetX = lanes[currentLane]; }
+        }
+
+        function moveRight() {
+            if (!isGameRunning || isPaused) return;
+            if (currentLane < 2) { currentLane++; targetX = lanes[currentLane]; }
+        }
+
+        function togglePause() {
+            if (!isGameRunning) return;
+            isPaused = !isPaused;
+            pauseOverlay.style.display = isPaused ? 'flex' : 'none';
+        }
+
+        function setupControls() {
+            window.addEventListener('keydown', (e) => {
+                if (e.key === 'p' || e.key === 'P' || e.key === 'Escape') { togglePause(); return; }
+                if (isPaused) return;
+                if (e.key === 'ArrowLeft' || e.key === 'a' || e.key === 'A') moveLeft();
+                if (e.key === 'ArrowRight' || e.key === 'd' || e.key === 'D') moveRight();
+                if (e.key === 'Shift') keys.nitro = true;
+                if (e.key === ' ') triggerHorn();
+            });
+            window.addEventListener('keyup', (e) => { if (e.key === 'Shift') keys.nitro = false; });
+
+            document.getElementById('btn-left').addEventListener('touchstart', (e) => { e.preventDefault(); moveLeft(); });
+            document.getElementById('btn-right').addEventListener('touchstart', (e) => { e.preventDefault(); moveRight(); });
+            document.getElementById('btn-horn').addEventListener('touchstart', (e) => { e.preventDefault(); triggerHorn(); });
+            document.getElementById('btn-nitro').addEventListener('touchstart', (e) => { e.preventDefault(); keys.nitro = true; });
+            document.getElementById('btn-nitro').addEventListener('touchend', (e) => { e.preventDefault(); keys.nitro = false; });
+
+            pauseBtn.addEventListener('click', togglePause);
+            hornBtn.addEventListener('click', triggerHorn);
+            resumeBtn.addEventListener('click', togglePause);
+            restartPauseBtn.addEventListener('click', startGame);
+            startBtn.addEventListener('click', startGame);
+        }
+
+        function startGame() {
+            enemies.forEach(e => scene.remove(e)); enemies = [];
+            score = 0; baseSpeed = 0.85; currentSpeed = 0.85; currentLane = 1;
+            targetX = lanes[currentLane]; playerCar.position.set(targetX, 0, 0);
+            nitroAmount = 100; isPaused = false; isGameRunning = true;
+            overlay.style.display = 'none'; pauseOverlay.style.display = 'none';
+        }
+
+        function gameOver() {
+            isGameRunning = false;
+            overlay.querySelector('h1').innerText = 'ÜTKÖZÉS!';
+            overlay.querySelector('p').innerHTML = `Elért pontszám: <strong>${Math.floor(score)}</strong>`;
+            startBtn.innerText = 'ÚJRA'; overlay.style.display = 'flex';
+        }
+
+        function onWindowResize() {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        }
+
+        let spawnTimer = 0;
+        let lastTime = performance.now();
+
+        function setBlinkers(car, leftVisible, rightVisible) {
+            const bL = car.getObjectByName('blinkerL');
+            const bR = car.getObjectByName('blinkerR');
+            const bFL = car.getObjectByName('blinkerFL');
+            const bFR = car.getObjectByName('blinkerFR');
+            if (bL) bL.visible = leftVisible;
+            if (bFL) bFL.visible = leftVisible;
+            if (bR) bR.visible = rightVisible;
+            if (bFR) bFR.visible = rightVisible;
+        }
+
+        function animate(now) {
+            requestAnimationFrame(animate);
+            const dt = now - lastTime;
+            lastTime = now;
+
+            if (isPaused) { renderer.render(scene, camera); return; }
+
+            if (isGameRunning) {
+                if (keys.nitro && nitroAmount > 0) {
+                    isNitroActive = true;
+                    currentSpeed = Math.min(currentSpeed + 0.08, nitroSpeed);
+                    nitroAmount = Math.max(0, nitroAmount - 0.7);
+                } else {
+                    isNitroActive = false;
+                    baseSpeed = Math.min(0.85 + (score * 0.00045), maxNormalSpeed);
+                    currentSpeed += (baseSpeed - currentSpeed) * 0.05;
+                    nitroAmount = Math.min(100, nitroAmount + 0.2);
+                }
+                nitroBar.style.width = nitroAmount + '%';
+
+                score += currentSpeed * 0.5;
+                scoreEl.innerText = Math.floor(score);
+                speedEl.innerText = Math.floor(currentSpeed * 110);
+
+                if (score >= nextBiomeScore) { switchRandomBiome(); nextBiomeScore += 500; }
+
+                const diffX = targetX - playerCar.position.x;
+                playerCar.position.x += diffX * 0.16;
+                playerCar.rotation.z = -diffX * 0.06;
+                playerCar.rotation.y = -diffX * 0.08;
+
+                // Játékos autójának indexelése sávváltáskor
+                if (Math.abs(diffX) > 0.25 && Math.floor(now / 150) % 2 === 0) {
+                    setBlinkers(playerCar, diffX < 0, diffX > 0);
+                } else {
+                    setBlinkers(playerCar, false, false);
+                }
+
+                roadLines.forEach(line => {
+                    line.position.z += currentSpeed;
+                    if (line.position.z > 16) line.position.z -= 246.5;
+                });
+
+                props.forEach(p => {
+                    p.position.z += currentSpeed;
+                    if (p.position.z > 18) p.position.z = -225;
+                });
+
+                spawnTimer += currentSpeed;
+                if (spawnTimer > 35) { spawnEnemy(); spawnTimer = 0; }
+
+                for (let i = enemies.length - 1; i >= 0; i--) {
+                    const enemy = enemies[i];
+                    enemy.position.z += (currentSpeed - enemy.userData.speed);
+
+                    if (enemy.userData.state === 'waiting') {
+                        enemy.userData.timer += dt;
+                        if (Math.floor(now / 200) % 2 === 0) {
+                            setBlinkers(enemy, enemy.userData.nextLane < enemy.userData.lane, enemy.userData.nextLane > enemy.userData.lane);
+                        } else {
+                            setBlinkers(enemy, false, false);
+                        }
+
+                        if (enemy.userData.timer >= enemy.userData.delay) {
+                            enemy.userData.lane = enemy.userData.nextLane;
+                            enemy.userData.state = 'changing';
+                        }
+                    } else if (enemy.userData.state === 'changing') {
+                        const targetXPos = enemy.userData.targetLaneX;
+                        const eDiffX = targetXPos - enemy.position.x;
+                        enemy.position.x += eDiffX * 0.1;
+                        enemy.rotation.y = -eDiffX * 0.08;
+                        enemy.rotation.z = -eDiffX * 0.05;
+
+                        if (Math.floor(now / 200) % 2 === 0) {
+                            setBlinkers(enemy, eDiffX < 0, eDiffX > 0);
+                        } else {
+                            setBlinkers(enemy, false, false);
+                        }
+
+                        if (Math.abs(eDiffX) < 0.08) {
+                            enemy.userData.state = 'normal';
+                            enemy.rotation.y = 0;
+                            enemy.rotation.z = 0;
+                            setBlinkers(enemy, false, false);
+                        }
+                    }
+
+                    const dx = Math.abs(playerCar.position.x - enemy.position.x);
+                    const dz = Math.abs(playerCar.position.z - enemy.position.z);
+                    if (dx < 1.55 && dz < 3.85) { gameOver(); }
+
+                    if (enemy.position.z > 22) { scene.remove(enemy); enemies.splice(i, 1); }
+                }
+            }
+            renderer.render(scene, camera);
+        }
+
+        init();
+    </script>
+</body>
+</html>
